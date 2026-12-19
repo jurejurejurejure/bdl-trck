@@ -3,44 +3,43 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>bdl-trck — Budale Seat Occupancy Tracker</title>
+  <title>bdl-trck v2 — Budale Seat Tracker</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen">
+<body class="bg-slate-50 text-slate-900 min-h-screen transition-colors">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
     <!-- Header -->
-    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+    <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
       <div>
-        <div class="flex items-center gap-3">
-          <h1 class="text-3xl font-bold tracking-tight text-slate-900">bdl-trck</h1>
-          <span class="inline-flex items-center rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-medium text-indigo-800">
-            Budale Tour
-          </span>
+        <div class="flex items-center gap-2.5">
+          <h1 class="text-3xl font-bold tracking-tight">bdl-trck</h1>
+          <span class="rounded-full bg-indigo-100 text-indigo-800 text-xs font-semibold px-2.5 py-0.5">v2</span>
         </div>
-        <p class="text-slate-600 mt-1">
-          Seat occupancy tracker for upcoming <em>Budale</em> shows sold via
+        <p class="text-slate-600 text-sm mt-1">
+          Upcoming <em>Budale</em> seat tracker ·
           <a href="https://spasteater.si/predstave/budale" target="_blank" rel="noopener" class="text-indigo-600 hover:underline font-medium">spasteater.si</a>
-          and
-          <a href="https://www.eventim.si/artist/spas-teater/budale-3929213/" target="_blank" rel="noopener" class="text-indigo-600 hover:underline font-medium">eventim.si</a>.
+          &amp;
+          <a href="https://www.eventim.si/artist/spas-teater/budale-3929213/" target="_blank" rel="noopener" class="text-indigo-600 hover:underline font-medium">eventim.si</a>
         </p>
       </div>
+
       <div class="flex flex-wrap items-center gap-2">
-        <button id="refreshJsonBtn" class="px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition">
-          Refresh from seats.json
+        <button id="addShowBtn" class="px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition">
+          + Add Show
         </button>
         <label class="px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 transition cursor-pointer">
-          Import seats.json
-          <input id="importFile" type="file" accept=".json" class="hidden" />
+          Import JSON
+          <input id="importInput" type="file" accept=".json" class="hidden" />
         </label>
-        <button id="simulateBtn" class="px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 transition">
-          Simulate Snapshot
+        <button id="exportJsonBtn" class="px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 transition">
+          Export JSON
         </button>
         <button id="exportCsvBtn" class="px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 transition">
           Export CSV
         </button>
-        <button id="exportJsonBtn" class="px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 transition">
-          Export JSON
+        <button id="simulateBtn" class="px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 transition">
+          Demo Fill
         </button>
         <button id="resetBtn" class="px-3.5 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium hover:bg-rose-100 transition">
           Reset
@@ -48,90 +47,133 @@
       </div>
     </header>
 
-    <!-- Status Banner -->
-    <div id="statusBanner" class="mb-6 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shadow-sm">
-      <span id="statusText">Initializing dashboard...</span>
-      <span id="lastUpdated" class="text-xs text-slate-500"></span>
+    <!-- Status line -->
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+      <span id="statusMsg">Ready. Data is saved automatically in your browser.</span>
+      <span id="syncInfo"></span>
     </div>
 
-    <!-- KPI Cards -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-        <p class="text-sm font-medium text-slate-500">Total Sold Seats</p>
-        <div class="flex items-baseline gap-2 mt-1">
-          <p id="kpiSold" class="text-3xl font-bold text-slate-900">0</p>
-          <span id="kpiSoldDelta" class="text-xs font-medium text-emerald-600"></span>
-        </div>
+    <!-- KPI Grid -->
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500 uppercase">Sold Seats</p>
+        <p id="kpiSold" class="text-2xl font-bold mt-1">0</p>
       </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-        <p class="text-sm font-medium text-slate-500">Total Free Seats</p>
-        <p id="kpiFree" class="text-3xl font-bold text-slate-900 mt-1">0</p>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500 uppercase">Free Seats</p>
+        <p id="kpiFree" class="text-2xl font-bold mt-1">0</p>
       </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-        <p class="text-sm font-medium text-slate-500">Total Capacity</p>
-        <p id="kpiTotal" class="text-3xl font-bold text-slate-900 mt-1">0</p>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500 uppercase">Occupancy</p>
+        <p id="kpiPct" class="text-2xl font-bold text-indigo-600 mt-1">0%</p>
       </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-        <p class="text-sm font-medium text-slate-500">Overall Occupancy</p>
-        <p id="kpiOccupancy" class="text-3xl font-bold text-indigo-600 mt-1">0%</p>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500 uppercase">spasteater.si</p>
+        <p id="kpiSpas" class="text-2xl font-bold text-slate-800 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm col-span-2 lg:col-span-1">
+        <p class="text-xs font-medium text-slate-500 uppercase">eventim.si</p>
+        <p id="kpiEventim" class="text-2xl font-bold text-amber-600 mt-1">0</p>
       </div>
     </section>
 
-    <!-- Chart -->
+    <!-- Chart & Filters -->
     <section class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm mb-6">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-        <h2 class="text-lg font-semibold text-slate-900">Seat Occupancy by Show</h2>
+        <h2 class="text-base font-semibold">Sold vs. Free Seats</h2>
         <div class="flex flex-wrap gap-2">
-          <select id="monthFilter" class="rounded-lg border border-slate-300 text-sm px-3 py-1.5 bg-white">
+          <select id="monthFilter" class="rounded-lg border border-slate-300 text-sm px-2.5 py-1.5 bg-white">
             <option value="all">All months</option>
-            <option value="2026-12">December 2026</option>
-            <option value="2027-01">January 2027</option>
-            <option value="2027-02">February 2027</option>
+            <option value="2026-12">Dec 2026</option>
+            <option value="2027-01">Jan 2027</option>
+            <option value="2027-02">Feb 2027</option>
           </select>
-          <select id="sourceFilter" class="rounded-lg border border-slate-300 text-sm px-3 py-1.5 bg-white">
+          <select id="sourceFilter" class="rounded-lg border border-slate-300 text-sm px-2.5 py-1.5 bg-white">
             <option value="all">All sources</option>
             <option value="spasteater.si">spasteater.si</option>
             <option value="eventim.si">eventim.si</option>
           </select>
-          <input id="searchInput" type="text" placeholder="Search venue or date..." class="rounded-lg border border-slate-300 text-sm px-3 py-1.5 bg-white w-48" />
+          <input id="searchInput" type="text" placeholder="Filter venue or date..." class="rounded-lg border border-slate-300 text-sm px-3 py-1.5 w-44" />
         </div>
       </div>
-      <div class="relative h-72 w-full">
-        <canvas id="occupancyChart"></canvas>
+      <div class="h-64 w-full relative">
+        <canvas id="chartCanvas"></canvas>
       </div>
     </section>
 
-    <!-- Shows Table -->
+    <!-- Table -->
     <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-        <h2 class="text-lg font-semibold text-slate-900">Upcoming Shows</h2>
-        <span id="showCount" class="text-sm text-slate-500">0 shows</span>
-      </div>
       <div class="overflow-x-auto">
         <table class="min-w-full divide-y divide-slate-200 text-sm">
-          <thead class="bg-slate-50 text-slate-600 uppercase text-xs font-semibold">
+          <thead class="bg-slate-50 text-xs uppercase font-semibold text-slate-600">
             <tr>
-              <th class="px-4 py-3 text-left">Date & Time</th>
-              <th class="px-4 py-3 text-left">City / Venue</th>
-              <th class="px-4 py-3 text-left">Source</th>
-              <th class="px-4 py-3 text-right">Sold</th>
-              <th class="px-4 py-3 text-right">Free</th>
-              <th class="px-4 py-3 text-right">Total</th>
-              <th class="px-4 py-3 text-left w-40">Occupancy</th>
-              <th class="px-4 py-3 text-right">Tickets</th>
+              <th class="px-4 py-3 text-left cursor-pointer hover:text-slate-900" data-sort="date">Date</th>
+              <th class="px-4 py-3 text-left cursor-pointer hover:text-slate-900" data-sort="venue">Venue</th>
+              <th class="px-4 py-3 text-left cursor-pointer hover:text-slate-900" data-sort="source">Source</th>
+              <th class="px-4 py-3 text-right cursor-pointer hover:text-slate-900" data-sort="sold">Sold</th>
+              <th class="px-4 py-3 text-right cursor-pointer hover:text-slate-900" data-sort="free">Free</th>
+              <th class="px-4 py-3 text-right cursor-pointer hover:text-slate-900" data-sort="total">Total</th>
+              <th class="px-4 py-3 text-left cursor-pointer hover:text-slate-900 w-36" data-sort="pct">Occupancy</th>
+              <th class="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody id="showsTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+          <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
         </table>
       </div>
     </section>
   </div>
 
-  <script>
-    const STORAGE_KEY = 'bdl_trck_shows_v1';
-    const PREV_SOLD_KEY = 'bdl_trck_prev_sold_v1';
-    const META_KEY = 'bdl_trck_meta_v1';
+  <!-- Add / Edit Modal -->
+  <div id="modal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6">
+      <h3 id="modalTitle" class="text-lg font-semibold mb-4">Add Show</h3>
+      <form id="showForm" class="space-y-3 text-sm">
+        <input type="hidden" id="editId" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Date</label>
+            <input id="fDate" type="date" required class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Time</label>
+            <input id="fTime" type="time" value="19:00" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">City / Venue</label>
+          <input id="fVenue" type="text" required placeholder="e.g. Kulturni dom Mengeš" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Source</label>
+          <select id="fSource" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 bg-white">
+            <option value="spasteater.si">spasteater.si</option>
+            <option value="eventim.si">eventim.si</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Sold Seats</label>
+            <input id="fSold" type="number" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Total Capacity</label>
+            <input id="fTotal" type="number" min="1" value="250" class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Ticket URL</label>
+          <input id="fUrl" type="url" placeholder="https://..." class="w-full rounded-lg border border-slate-300 px-3 py-1.5" />
+        </div>
+        <div class="flex justify-end gap-2 pt-3">
+          <button type="button" id="cancelModal" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
+  <script>
+    const KEY = 'bdl_trck_v2_data';
     const DEFAULT_SHOWS = [
       { id: '2026-12-29-menges', date: '2026-12-29', time: '19:00', venue: 'Mengeš — Kulturni dom Mengeš', source: 'spasteater.si', url: 'https://spasteater.si/predstave/budale', sold: 0, total: 280 },
       { id: '2026-12-31-ljubljana', date: '2026-12-31', time: '18:00', venue: 'Ljubljana', source: 'eventim.si', url: 'https://www.eventim.si/artist/spas-teater/budale-3929213/', sold: 0, total: 350 },
@@ -150,276 +192,280 @@
       { id: '2027-02-23', date: '2027-02-23', time: '19:00', venue: 'TBA', source: 'spasteater.si', url: 'https://spasteater.si/predstave/budale', sold: 0, total: 250 }
     ];
 
-    let shows = loadShows();
-    let prevTotalSold = Number(localStorage.getItem(PREV_SOLD_KEY) || 0);
+    let shows = loadLocal();
+    let sortKey = 'date';
+    let sortAsc = true;
     let chart = null;
 
-    function loadShows() {
+    function loadLocal() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length) return parsed;
-        }
+        const raw = localStorage.getItem(KEY);
+        if (raw) return JSON.parse(raw);
       } catch {}
       return structuredClone(DEFAULT_SHOWS);
     }
 
-    function saveShows(updatedAtLabel) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(shows));
-      if (updatedAtLabel) {
-        localStorage.setItem(META_KEY, updatedAtLabel);
-      }
+    function saveLocal(msg) {
+      localStorage.setItem(KEY, JSON.stringify(shows));
+      if (msg) document.getElementById('statusMsg').textContent = msg;
+      document.getElementById('syncInfo').textContent = `Saved ${new Date().toLocaleTimeString()}`;
     }
 
-    function setStatus(msg, updatedAt) {
-      document.getElementById('statusText').textContent = msg;
-      const savedMeta = updatedAt || localStorage.getItem(META_KEY) || '';
-      document.getElementById('lastUpdated').textContent = savedMeta ? `Last updated: ${savedMeta}` : '';
-    }
-
-    function mergeSnapshot(snapshot) {
-      const incoming = Array.isArray(snapshot) ? snapshot : snapshot?.shows;
-      if (!Array.isArray(incoming)) throw new Error('Invalid JSON structure (expected array or { shows: [] })');
-
-      const oldTotalSold = shows.reduce((sum, s) => sum + (Number(s.sold) || 0), 0);
-      prevTotalSold = oldTotalSold;
-      localStorage.setItem(PREV_SOLD_KEY, String(prevTotalSold));
-
-      const map = new Map(shows.map(s => [s.id, { ...s }]));
-      for (const item of incoming) {
-        if (!item.id) continue;
-        const existing = map.get(item.id) || {
-          id: item.id,
-          date: item.date || item.id.slice(0, 10),
-          time: item.time || '',
-          venue: item.venue || 'TBA',
-          source: item.source || 'spasteater.si',
-          url: item.url || 'https://spasteater.si/predstave/budale',
-          sold: 0,
-          total: 250
-        };
-        if (typeof item.sold === 'number') existing.sold = item.sold;
-        if (typeof item.total === 'number') existing.total = item.total;
-        if (item.venue) existing.venue = item.venue;
-        if (item.source) existing.source = item.source;
-        if (item.url) existing.url = item.url;
-        map.set(item.id, existing);
-      }
-      shows = Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
-      const ts = snapshot?.updatedAt ? new Date(snapshot.updatedAt).toLocaleString() : new Date().toLocaleString();
-      saveShows(ts);
-      render();
-      setStatus(`Loaded ${incoming.length} show records from snapshot.`, ts);
-    }
-
-    async function fetchSeatsJson(manual = false) {
+    async function trySilentJsonSync() {
       try {
         const res = await fetch(`./seats.json?t=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) return; // Silently ignore 404 when no file exists
         const data = await res.json();
-        mergeSnapshot(data);
-      } catch (err) {
-        if (manual) {
-          setStatus(`Could not load ./seats.json (${err.message}). Using localStorage data.`);
-        } else {
-          setStatus('No ./seats.json found in this folder yet — showing localStorage / manual data.');
+        const incoming = Array.isArray(data) ? data : data?.shows;
+        if (!Array.isArray(incoming) || !incoming.length) return;
+        const map = new Map(shows.map(s => [s.id, { ...s }]));
+        for (const item of incoming) {
+          if (!item.id) continue;
+          const cur = map.get(item.id) || { ...item, sold: 0, total: 250 };
+          map.set(item.id, { ...cur, ...item });
         }
+        shows = Array.from(map.values());
+        saveLocal(`Synced ${incoming.length} shows from seats.json`);
+        render();
+      } catch {
+        // Offline or local file:// mode — stay quiet
       }
     }
 
-    function getFilteredShows() {
-      const month = document.getElementById('monthFilter').value;
-      const source = document.getElementById('sourceFilter').value;
+    function getRows() {
+      const m = document.getElementById('monthFilter').value;
+      const src = document.getElementById('sourceFilter').value;
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
 
-      return shows.filter(s => {
-        if (month !== 'all' && !s.date.startsWith(month)) return false;
-        if (source !== 'all' && s.source !== source) return false;
-        if (q && !(`${s.date} ${s.venue} ${s.source}`.toLowerCase().includes(q))) return false;
-        return true;
-      });
+      return shows
+        .filter(s => {
+          if (m !== 'all' && !s.date.startsWith(m)) return false;
+          if (src !== 'all' && s.source !== src) return false;
+          if (q && !`${s.date} ${s.venue} ${s.source}`.toLowerCase().includes(q)) return false;
+          return true;
+        })
+        .map(s => {
+          const sold = Math.max(0, Number(s.sold) || 0);
+          const total = Math.max(0, Number(s.total) || 0);
+          const free = Math.max(0, total - sold);
+          const pct = total > 0 ? Math.min(100, Math.round((sold / total) * 100)) : 0;
+          return { ...s, sold, total, free, pct };
+        })
+        .sort((a, b) => {
+          const va = a[sortKey], vb = b[sortKey];
+          if (typeof va === 'number' && typeof vb === 'number') return sortAsc ? va - vb : vb - va;
+          return sortAsc ? String(va).localeCompare(String(vb)) : String(vb).localeCompare(String(va));
+        });
     }
 
     function render() {
-      const filtered = getFilteredShows();
-      const tbody = document.getElementById('showsTableBody');
+      const rows = getRows();
+      const tbody = document.getElementById('tableBody');
       tbody.innerHTML = '';
 
-      let totalSold = 0;
-      let totalCap = 0;
+      let soldSum = 0, totalSum = 0, spasSold = 0, eventimSold = 0;
 
-      for (const s of filtered) {
-        const sold = Math.max(0, Number(s.sold) || 0);
-        const total = Math.max(0, Number(s.total) || 0);
-        const free = Math.max(0, total - sold);
-        const pct = total > 0 ? Math.min(100, Math.round((sold / total) * 100)) : 0;
-
-        totalSold += sold;
-        totalCap += total;
+      for (const r of rows) {
+        soldSum += r.sold;
+        totalSum += r.total;
+        if (r.source === 'spasteater.si') spasSold += r.sold;
+        else eventimSold += r.sold;
 
         const tr = document.createElement('tr');
-        tr.className = 'hover:bg-slate-50 transition';
+        tr.className = 'hover:bg-slate-50';
         tr.innerHTML = `
-          <td class="px-4 py-3 font-medium text-slate-900 whitespace-nowrap">${s.date}${s.time ? ' ' + s.time : ''}</td>
-          <td class="px-4 py-3 text-slate-700">${s.venue}</td>
+          <td class="px-4 py-3 font-medium whitespace-nowrap">${r.date} <span class="text-slate-400 font-normal">${r.time || ''}</span></td>
+          <td class="px-4 py-3 text-slate-700">${r.venue}</td>
           <td class="px-4 py-3">
-            <span class="inline-flex rounded-md px-2 py-0.5 text-xs font-medium ${s.source === 'eventim.si' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800'}">
-              ${s.source}
-            </span>
+            <span class="px-2 py-0.5 rounded text-xs font-medium ${r.source === 'eventim.si' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800'}">${r.source}</span>
           </td>
           <td class="px-4 py-3 text-right">
-            <input type="number" min="0" value="${sold}" data-id="${s.id}" data-field="sold"
-              class="w-20 text-right rounded border border-slate-300 px-2 py-1 text-sm focus:ring-1 focus:ring-indigo-500" />
+            <input type="number" min="0" value="${r.sold}" data-id="${r.id}" data-field="sold"
+              class="w-16 text-right border border-slate-300 rounded px-1.5 py-0.5 text-sm" />
           </td>
-          <td class="px-4 py-3 text-right font-medium text-slate-700">${free}</td>
+          <td class="px-4 py-3 text-right font-medium text-slate-600">${r.free}</td>
           <td class="px-4 py-3 text-right">
-            <input type="number" min="0" value="${total}" data-id="${s.id}" data-field="total"
-              class="w-20 text-right rounded border border-slate-300 px-2 py-1 text-sm focus:ring-1 focus:ring-indigo-500" />
+            <input type="number" min="0" value="${r.total}" data-id="${r.id}" data-field="total"
+              class="w-16 text-right border border-slate-300 rounded px-1.5 py-0.5 text-sm" />
           </td>
           <td class="px-4 py-3">
             <div class="flex items-center gap-2">
-              <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
-                <div class="bg-indigo-600 h-2 rounded-full" style="width:${pct}%"></div>
+              <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                <div class="h-2 bg-indigo-600 rounded-full" style="width:${r.pct}%"></div>
               </div>
-              <span class="text-xs font-medium text-slate-600 w-9 text-right">${pct}%</span>
+              <span class="text-xs font-medium w-8 text-right">${r.pct}%</span>
             </div>
           </td>
-          <td class="px-4 py-3 text-right whitespace-nowrap">
-            <a href="${s.url}" target="_blank" rel="noopener" class="text-indigo-600 hover:underline font-medium">Open →</a>
+          <td class="px-4 py-3 text-right whitespace-nowrap space-x-2">
+            <button data-edit="${r.id}" class="text-slate-500 hover:text-indigo-600 text-xs font-medium">Edit</button>
+            <button data-del="${r.id}" class="text-slate-400 hover:text-rose-600 text-xs font-medium">Del</button>
+            <a href="${r.url}" target="_blank" rel="noopener" class="text-indigo-600 hover:underline text-xs font-medium">↗</a>
           </td>
         `;
         tbody.appendChild(tr);
       }
 
-      tbody.querySelectorAll('input[data-id]').forEach(input => {
-        input.addEventListener('change', (e) => {
-          const id = e.target.getAttribute('data-id');
-          const field = e.target.getAttribute('data-field');
-          const val = Math.max(0, parseInt(e.target.value, 10) || 0);
-          const show = shows.find(x => x.id === id);
-          if (show) {
-            show[field] = val;
-            saveShows(new Date().toLocaleString());
-            render();
-            setStatus('Manual edit saved to localStorage.');
-          }
+      // Bind inline edits
+      tbody.querySelectorAll('input[data-id]').forEach(el => {
+        el.addEventListener('change', e => {
+          const s = shows.find(x => x.id === e.target.dataset.id);
+          if (!s) return;
+          s[e.target.dataset.field] = Math.max(0, parseInt(e.target.value, 10) || 0);
+          saveLocal('Updated seat count.');
+          render();
         });
       });
 
-      const allSold = shows.reduce((sum, s) => sum + (Number(s.sold) || 0), 0);
-      const delta = allSold - prevTotalSold;
-      const totalFree = Math.max(0, totalCap - totalSold);
-      const overallPct = totalCap > 0 ? Math.round((totalSold / totalCap) * 100) : 0;
+      // Bind edit/delete buttons
+      tbody.querySelectorAll('button[data-edit]').forEach(el => {
+        el.addEventListener('click', () => openModal(el.dataset.edit));
+      });
+      tbody.querySelectorAll('button[data-del]').forEach(el => {
+        el.addEventListener('click', () => {
+          shows = shows.filter(x => x.id !== el.dataset.del);
+          saveLocal('Removed show.');
+          render();
+        });
+      });
 
-      document.getElementById('kpiSold').textContent = totalSold.toLocaleString();
-      document.getElementById('kpiSoldDelta').textContent = delta !== 0 ? `${delta > 0 ? '+' : ''}${delta} vs prev` : '';
-      document.getElementById('kpiFree').textContent = totalFree.toLocaleString();
-      document.getElementById('kpiTotal').textContent = totalCap.toLocaleString();
-      document.getElementById('kpiOccupancy').textContent = `${overallPct}%`;
-      document.getElementById('showCount').textContent = `${filtered.length} shows`;
+      document.getElementById('kpiSold').textContent = soldSum.toLocaleString();
+      document.getElementById('kpiFree').textContent = Math.max(0, totalSum - soldSum).toLocaleString();
+      document.getElementById('kpiPct').textContent = `${totalSum ? Math.round((soldSum / totalSum) * 100) : 0}%`;
+      document.getElementById('kpiSpas').textContent = spasSold.toLocaleString();
+      document.getElementById('kpiEventim').textContent = eventimSold.toLocaleString();
 
-      renderChart(filtered);
+      renderChart(rows);
     }
 
-    function renderChart(filtered) {
-      const ctx = document.getElementById('occupancyChart').getContext('2d');
-      const labels = filtered.map(s => `${s.date.slice(5)} ${s.time}`);
-      const soldData = filtered.map(s => Math.max(0, Number(s.sold) || 0));
-      const freeData = filtered.map(s => Math.max(0, (Number(s.total) || 0) - (Number(s.sold) || 0)));
-
+    function renderChart(rows) {
+      const ctx = document.getElementById('chartCanvas').getContext('2d');
       if (chart) chart.destroy();
       chart = new Chart(ctx, {
         type: 'bar',
         data: {
-          labels,
+          labels: rows.map(r => r.date.slice(5)),
           datasets: [
-            { label: 'Sold', data: soldData, backgroundColor: '#4f46e5', borderRadius: 4 },
-            { label: 'Free', data: freeData, backgroundColor: '#e2e8f0', borderRadius: 4 }
+            { label: 'Sold', data: rows.map(r => r.sold), backgroundColor: '#4f46e5', borderRadius: 4 },
+            { label: 'Free', data: rows.map(r => r.free), backgroundColor: '#e2e8f0', borderRadius: 4 }
           ]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          scales: {
-            x: { stacked: true, grid: { display: false } },
-            y: { stacked: true, beginAtZero: true }
-          },
-          plugins: {
-            legend: { position: 'top' }
-          }
+          scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true } },
+          plugins: { legend: { position: 'top' } }
         }
       });
     }
 
-    function downloadFile(filename, content, type) {
-      const blob = new Blob([content], { type });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
+    // Modal handling
+    const modal = document.getElementById('modal');
+    function openModal(id = null) {
+      document.getElementById('editId').value = id || '';
+      document.getElementById('modalTitle').textContent = id ? 'Edit Show' : 'Add Show';
+      if (id) {
+        const s = shows.find(x => x.id === id);
+        if (!s) return;
+        fDate.value = s.date; fTime.value = s.time || '19:00'; fVenue.value = s.venue;
+        fSource.value = s.source; fSold.value = s.sold; fTotal.value = s.total; fUrl.value = s.url || '';
+      } else {
+        document.getElementById('showForm').reset();
+        fDate.value = '2027-02-28'; fTime.value = '19:00'; fTotal.value = 250;
+      }
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
     }
 
-    // Event Listeners
-    document.getElementById('refreshJsonBtn').addEventListener('click', () => fetchSeatsJson(true));
-    document.getElementById('monthFilter').addEventListener('change', render);
-    document.getElementById('sourceFilter').addEventListener('change', render);
-    document.getElementById('searchInput').addEventListener('input', render);
+    document.getElementById('addShowBtn').addEventListener('click', () => openModal());
+    document.getElementById('cancelModal').addEventListener('click', () => {
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+    });
 
-    document.getElementById('importFile').addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        const text = await file.text();
-        mergeSnapshot(JSON.parse(text));
-      } catch (err) {
-        setStatus(`Import failed: ${err.message}`);
-      }
-      e.target.value = '';
+    document.getElementById('showForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('editId').value || `show-${Date.now()}`;
+      const record = {
+        id,
+        date: fDate.value,
+        time: fTime.value,
+        venue: fVenue.value.trim(),
+        source: fSource.value,
+        sold: Math.max(0, parseInt(fSold.value, 10) || 0),
+        total: Math.max(1, parseInt(fTotal.value, 10) || 1),
+        url: fUrl.value.trim() || (fSource.value === 'eventim.si' ? 'https://www.eventim.si/artist/spas-teater/budale-3929213/' : 'https://spasteater.si/predstave/budale')
+      };
+      const idx = shows.findIndex(x => x.id === id);
+      if (idx >= 0) shows[idx] = record;
+      else shows.push(record);
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+      saveLocal(idx >= 0 ? 'Show updated.' : 'Show added.');
+      render();
+    });
+
+    // Sorting
+    document.querySelectorAll('th[data-sort]').forEach(th => {
+      th.addEventListener('click', () => {
+        const k = th.dataset.sort;
+        if (sortKey === k) sortAsc = !sortAsc;
+        else { sortKey = k; sortAsc = true; }
+        render();
+      });
+    });
+
+    // Filters & buttons
+    ['monthFilter', 'sourceFilter', 'searchInput'].forEach(id => {
+      document.getElementById(id).addEventListener('input', render);
     });
 
     document.getElementById('simulateBtn').addEventListener('click', () => {
-      prevTotalSold = shows.reduce((sum, s) => sum + (Number(s.sold) || 0), 0);
-      localStorage.setItem(PREV_SOLD_KEY, String(prevTotalSold));
-      shows = shows.map(s => {
-        const ratio = 0.35 + Math.random() * 0.55;
-        return { ...s, sold: Math.round(s.total * ratio) };
-      });
-      const ts = new Date().toLocaleString();
-      saveShows(ts);
+      shows = shows.map(s => ({ ...s, sold: Math.round(s.total * (0.3 + Math.random() * 0.6)) }));
+      saveLocal('Demo numbers generated.');
       render();
-      setStatus('Simulated sample seat snapshot.', ts);
-    });
-
-    document.getElementById('exportJsonBtn').addEventListener('click', () => {
-      const payload = { updatedAt: new Date().toISOString(), shows };
-      downloadFile('seats.json', JSON.stringify(payload, null, 2), 'application/json');
-    });
-
-    document.getElementById('exportCsvBtn').addEventListener('click', () => {
-      const header = ['id', 'date', 'time', 'venue', 'source', 'sold', 'free', 'total', 'url'];
-      const rows = shows.map(s => {
-        const free = Math.max(0, (Number(s.total) || 0) - (Number(s.sold) || 0));
-        return [s.id, s.date, s.time, `"${s.venue.replace(/"/g, '""')}"`, s.source, s.sold, free, s.total, s.url].join(',');
-      });
-      downloadFile('bdl-trck-seats.csv', [header.join(','), ...rows].join('\n'), 'text/csv');
     });
 
     document.getElementById('resetBtn').addEventListener('click', () => {
       shows = structuredClone(DEFAULT_SHOWS);
-      prevTotalSold = 0;
-      localStorage.removeItem(PREV_SOLD_KEY);
-      localStorage.removeItem(META_KEY);
-      saveShows('');
+      saveLocal('Reset to default schedule.');
       render();
-      setStatus('Reset to default empty schedule.');
     });
 
-    // Initial render & auto-fetch seats.json
+    document.getElementById('importInput').addEventListener('change', async e => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        const parsed = JSON.parse(await f.text());
+        const arr = Array.isArray(parsed) ? parsed : parsed?.shows;
+        if (!Array.isArray(arr)) throw new Error('Expected array or { shows: [] }');
+        shows = arr;
+        saveLocal(`Imported ${arr.length} shows from ${f.name}`);
+        render();
+      } catch (err) {
+        document.getElementById('statusMsg').textContent = `Import error: ${err.message}`;
+      }
+      e.target.value = '';
+    });
+
+    function dl(name, body, mime) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([body], { type: mime }));
+      a.download = name;
+      a.click();
+    }
+
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      dl('seats.json', JSON.stringify({ updatedAt: new Date().toISOString(), shows }, null, 2), 'application/json');
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const lines = ['id,date,time,venue,source,sold,free,total,url'];
+      for (const r of getRows()) {
+        lines.push([r.id, r.date, r.time, `"${r.venue.replace(/"/g, '""')}"`, r.source, r.sold, r.free, r.total, r.url].join(','));
+      }
+      dl('bdl-trck-v2.csv', lines.join('\n'), 'text/csv');
+    });
+
     render();
-    fetchSeatsJson(false);
+    trySilentJsonSync();
   </script>
 </body>
 </html>
