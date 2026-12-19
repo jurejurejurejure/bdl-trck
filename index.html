@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>bdl-trck — Budale Seat Occupancy Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- Header -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+      <div>
+        <div class="flex items-center gap-3">
+          <h1 class="text-3xl font-bold tracking-tight text-slate-900">bdl-trck</h1>
+          <span class="inline-flex items-center rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-medium text-indigo-800">
+            Budale Tour
+          </span>
+        </div>
+        <p class="text-slate-600 mt-1">
+          Seat occupancy tracker for upcoming <em>Budale</em> shows sold via
+          <a href="https://spasteater.si/predstave/budale" target="_blank" rel="noopener" class="text-indigo-600 hover:underline font-medium">spasteater.si</a>
+          and
+          <a href="https://www.eventim.si/artist/spas-teater/budale-3929213/" target="_blank" rel="noopener" class="text-indigo-600 hover:underline font-medium">eventim.si</a>.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="refreshJsonBtn" class="px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition">
+          Refresh from seats.json
+        </button>
+        <label class="px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 transition cursor-pointer">
+          Import seats.json
+          <input id="importFile" type="file" accept=".json" class="hidden" />
+        </label>
+        <button id="simulateBtn" class="px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 transition">
+          Simulate Snapshot
+        </button>
+        <button id="exportCsvBtn" class="px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 transition">
+          Export CSV
+        </button>
+        <button id="exportJsonBtn" class="px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 transition">
+          Export JSON
+        </button>
+        <button id="resetBtn" class="px-3.5 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium hover:bg-rose-100 transition">
+          Reset
+        </button>
+      </div>
+    </header>
+
+    <!-- Status Banner -->
+    <div id="statusBanner" class="mb-6 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shadow-sm">
+      <span id="statusText">Initializing dashboard...</span>
+      <span id="lastUpdated" class="text-xs text-slate-500"></span>
+    </div>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <p class="text-sm font-medium text-slate-500">Total Sold Seats</p>
+        <div class="flex items-baseline gap-2 mt-1">
+          <p id="kpiSold" class="text-3xl font-bold text-slate-900">0</p>
+          <span id="kpiSoldDelta" class="text-xs font-medium text-emerald-600"></span>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <p class="text-sm font-medium text-slate-500">Total Free Seats</p>
+        <p id="kpiFree" class="text-3xl font-bold text-slate-900 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <p class="text-sm font-medium text-slate-500">Total Capacity</p>
+        <p id="kpiTotal" class="text-3xl font-bold text-slate-900 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <p class="text-sm font-medium text-slate-500">Overall Occupancy</p>
+        <p id="kpiOccupancy" class="text-3xl font-bold text-indigo-600 mt-1">0%</p>
+      </div>
+    </section>
+
+    <!-- Chart -->
+    <section class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm mb-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+        <h2 class="text-lg font-semibold text-slate-900">Seat Occupancy by Show</h2>
+        <div class="flex flex-wrap gap-2">
+          <select id="monthFilter" class="rounded-lg border border-slate-300 text-sm px-3 py-1.5 bg-white">
+            <option value="all">All months</option>
+            <option value="2026-12">December 2026</option>
+            <option value="2027-01">January 2027</option>
+            <option value="2027-02">February 2027</option>
+          </select>
+          <select id="sourceFilter" class="rounded-lg border border-slate-300 text-sm px-3 py-1.5 bg-white">
+            <option value="all">All sources</option>
+            <option value="spasteater.si">spasteater.si</option>
+            <option value="eventim.si">eventim.si</option>
+          </select>
+          <input id="searchInput" type="text" placeholder="Search venue or date..." class="rounded-lg border border-slate-300 text-sm px-3 py-1.5 bg-white w-48" />
+        </div>
+      </div>
+      <div class="relative h-72 w-full">
+        <canvas id="occupancyChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Shows Table -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h2 class="text-lg font-semibold text-slate-900">Upcoming Shows</h2>
+        <span id="showCount" class="text-sm text-slate-500">0 shows</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50 text-slate-600 uppercase text-xs font-semibold">
+            <tr>
+              <th class="px-4 py-3 text-left">Date & Time</th>
+              <th class="px-4 py-3 text-left">City / Venue</th>
+              <th class="px-4 py-3 text-left">Source</th>
+              <th class="px-4 py-3 text-right">Sold</th>
+              <th class="px-4 py-3 text-right">Free</th>
+              <th class="px-4 py-3 text-right">Total</th>
+              <th class="px-4 py-3 text-left w-40">Occupancy</th>
+              <th class="px-4 py-3 text-right">Tickets</th>
+            </tr>
+          </thead>
+          <tbody id="showsTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'bdl_trck_shows_v1';
+    const PREV_SOLD_KEY = 'bdl_trck_prev_sold_v1';
+    const META_KEY = 'bdl_trck_meta_v1';
+
+    const DEFAULT_SHOWS = [
+      { id: '2026-12-29-menges', date: '2026-12-29', time: '19:00', venue: 'Mengeš — Kulturni dom Mengeš', source: 'spasteater.si', url: 'https://spasteater.si/predstave/budale', sold: 0, total: 280 },
+      { id: '2026-12-31-ljubljana', date: '2026-12-31', time: '18:00', venue: 'Ljubljana', source: 'eventim.si', url: 'https://www.eventim.si/artist/spas-teater/budale-3929213/', sold: 0, total: 350 },
+      { id: '2027-01-15', date: '2027-01-15', time: '19:00', venue: 'TBA', source: 'spasteater.si', url: 'https://spasteater.si/predstave/budale', sold: 0, total: 250 },
+      { id: '2027-01-16', date: '2027-01-16', time: '18:00', venue: 'TBA', source: 'spasteater.si', url: 'https://spasteater.si/predstave/budale', sold: 0, total: 250 },
+      { id: '2027-01-23', date: '2027-01-23', time: '19:00', venue: 'TBA', source: 'eventim.si', url: 'https://www.eventim.si/artist/spas-teater/budale-3929213/', sold: 0, total: 250 },
+      { id: '2027-01-27', date: '2027-01-27', time: '19:00', venue: 'TBA', source: 'spasteater.si', url: 'https://spasteater.si/predstave/budale', sold: 0, total: 250 },
+      { id: '2027-01-28', date: '2027-01-28', time: '19:00', venue: 'TBA', source: 'spasteater.si', url: 'https://spasteater.si/predstave/budale', sold: 0, total: 250 },
+      { id: '2027-01-29', date: '2027-01-29', time: '19:00', venue: 'TBA', source: 'eventim.si', url: 'https://www.eventim.si/artist/spas-teater/budale-3929213/', sold: 0, total: 250 },
+      { id: '2027-01-30', date: '2027-01-30', time: '19:30', venue: 'TBA', source: 'spasteater.si', url: 'https://spasteater.si/predstave/budale', sold: 0, total: 250 },
+      { id: '2027-02-06', date: '2027-02-06', time: '19:00', venue: 'TBA', source: 'spasteater.si', url: 'https://spasteater.si/predstave/budale', sold: 0, total: 250 },
+      { id: '2027-02-08', date: '2027-02-08', time: '19:00', venue: 'TBA', source: 'eventim.si', url: 'https://www.eventim.si/artist/spas-teater/budale-3929213/', sold: 0, total: 250 },
+      { id: '2027-02-10', date: '2027-02-10', time: '20:00', venue: 'TBA', source: 'spasteater.si', url: 'https://spasteater.si/predstave/budale', sold: 0, total: 250 },
+      { id: '2027-02-13', date: '2027-02-13', time: '19:00', venue: 'TBA', source: 'spasteater.si', url: 'https://spasteater.si/predstave/budale', sold: 0, total: 250 },
+      { id: '2027-02-19', date: '2027-02-19', time: '19:00', venue: 'TBA', source: 'eventim.si', url: 'https://www.eventim.si/artist/spas-teater/budale-3929213/', sold: 0, total: 250 },
+      { id: '2027-02-23', date: '2027-02-23', time: '19:00', venue: 'TBA', source: 'spasteater.si', url: 'https://spasteater.si/predstave/budale', sold: 0, total: 250 }
+    ];
+
+    let shows = loadShows();
+    let prevTotalSold = Number(localStorage.getItem(PREV_SOLD_KEY) || 0);
+    let chart = null;
+
+    function loadShows() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) return parsed;
+        }
+      } catch {}
+      return structuredClone(DEFAULT_SHOWS);
+    }
+
+    function saveShows(updatedAtLabel) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(shows));
+      if (updatedAtLabel) {
+        localStorage.setItem(META_KEY, updatedAtLabel);
+      }
+    }
+
+    function setStatus(msg, updatedAt) {
+      document.getElementById('statusText').textContent = msg;
+      const savedMeta = updatedAt || localStorage.getItem(META_KEY) || '';
+      document.getElementById('lastUpdated').textContent = savedMeta ? `Last updated: ${savedMeta}` : '';
+    }
+
+    function mergeSnapshot(snapshot) {
+      const incoming = Array.isArray(snapshot) ? snapshot : snapshot?.shows;
+      if (!Array.isArray(incoming)) throw new Error('Invalid JSON structure (expected array or { shows: [] })');
+
+      const oldTotalSold = shows.reduce((sum, s) => sum + (Number(s.sold) || 0), 0);
+      prevTotalSold = oldTotalSold;
+      localStorage.setItem(PREV_SOLD_KEY, String(prevTotalSold));
+
+      const map = new Map(shows.map(s => [s.id, { ...s }]));
+      for (const item of incoming) {
+        if (!item.id) continue;
+        const existing = map.get(item.id) || {
+          id: item.id,
+          date: item.date || item.id.slice(0, 10),
+          time: item.time || '',
+          venue: item.venue || 'TBA',
+          source: item.source || 'spasteater.si',
+          url: item.url || 'https://spasteater.si/predstave/budale',
+          sold: 0,
+          total: 250
+        };
+        if (typeof item.sold === 'number') existing.sold = item.sold;
+        if (typeof item.total === 'number') existing.total = item.total;
+        if (item.venue) existing.venue = item.venue;
+        if (item.source) existing.source = item.source;
+        if (item.url) existing.url = item.url;
+        map.set(item.id, existing);
+      }
+      shows = Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
+      const ts = snapshot?.updatedAt ? new Date(snapshot.updatedAt).toLocaleString() : new Date().toLocaleString();
+      saveShows(ts);
+      render();
+      setStatus(`Loaded ${incoming.length} show records from snapshot.`, ts);
+    }
+
+    async function fetchSeatsJson(manual = false) {
+      try {
+        const res = await fetch(`./seats.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        mergeSnapshot(data);
+      } catch (err) {
+        if (manual) {
+          setStatus(`Could not load ./seats.json (${err.message}). Using localStorage data.`);
+        } else {
+          setStatus('No ./seats.json found in this folder yet — showing localStorage / manual data.');
+        }
+      }
+    }
+
+    function getFilteredShows() {
+      const month = document.getElementById('monthFilter').value;
+      const source = document.getElementById('sourceFilter').value;
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+
+      return shows.filter(s => {
+        if (month !== 'all' && !s.date.startsWith(month)) return false;
+        if (source !== 'all' && s.source !== source) return false;
+        if (q && !(`${s.date} ${s.venue} ${s.source}`.toLowerCase().includes(q))) return false;
+        return true;
+      });
+    }
+
+    function render() {
+      const filtered = getFilteredShows();
+      const tbody = document.getElementById('showsTableBody');
+      tbody.innerHTML = '';
+
+      let totalSold = 0;
+      let totalCap = 0;
+
+      for (const s of filtered) {
+        const sold = Math.max(0, Number(s.sold) || 0);
+        const total = Math.max(0, Number(s.total) || 0);
+        const free = Math.max(0, total - sold);
+        const pct = total > 0 ? Math.min(100, Math.round((sold / total) * 100)) : 0;
+
+        totalSold += sold;
+        totalCap += total;
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 transition';
+        tr.innerHTML = `
+          <td class="px-4 py-3 font-medium text-slate-900 whitespace-nowrap">${s.date}${s.time ? ' ' + s.time : ''}</td>
+          <td class="px-4 py-3 text-slate-700">${s.venue}</td>
+          <td class="px-4 py-3">
+            <span class="inline-flex rounded-md px-2 py-0.5 text-xs font-medium ${s.source === 'eventim.si' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800'}">
+              ${s.source}
+            </span>
+          </td>
+          <td class="px-4 py-3 text-right">
+            <input type="number" min="0" value="${sold}" data-id="${s.id}" data-field="sold"
+              class="w-20 text-right rounded border border-slate-300 px-2 py-1 text-sm focus:ring-1 focus:ring-indigo-500" />
+          </td>
+          <td class="px-4 py-3 text-right font-medium text-slate-700">${free}</td>
+          <td class="px-4 py-3 text-right">
+            <input type="number" min="0" value="${total}" data-id="${s.id}" data-field="total"
+              class="w-20 text-right rounded border border-slate-300 px-2 py-1 text-sm focus:ring-1 focus:ring-indigo-500" />
+          </td>
+          <td class="px-4 py-3">
+            <div class="flex items-center gap-2">
+              <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+                <div class="bg-indigo-600 h-2 rounded-full" style="width:${pct}%"></div>
+              </div>
+              <span class="text-xs font-medium text-slate-600 w-9 text-right">${pct}%</span>
+            </div>
+          </td>
+          <td class="px-4 py-3 text-right whitespace-nowrap">
+            <a href="${s.url}" target="_blank" rel="noopener" class="text-indigo-600 hover:underline font-medium">Open →</a>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      }
+
+      tbody.querySelectorAll('input[data-id]').forEach(input => {
+        input.addEventListener('change', (e) => {
+          const id = e.target.getAttribute('data-id');
+          const field = e.target.getAttribute('data-field');
+          const val = Math.max(0, parseInt(e.target.value, 10) || 0);
+          const show = shows.find(x => x.id === id);
+          if (show) {
+            show[field] = val;
+            saveShows(new Date().toLocaleString());
+            render();
+            setStatus('Manual edit saved to localStorage.');
+          }
+        });
+      });
+
+      const allSold = shows.reduce((sum, s) => sum + (Number(s.sold) || 0), 0);
+      const delta = allSold - prevTotalSold;
+      const totalFree = Math.max(0, totalCap - totalSold);
+      const overallPct = totalCap > 0 ? Math.round((totalSold / totalCap) * 100) : 0;
+
+      document.getElementById('kpiSold').textContent = totalSold.toLocaleString();
+      document.getElementById('kpiSoldDelta').textContent = delta !== 0 ? `${delta > 0 ? '+' : ''}${delta} vs prev` : '';
+      document.getElementById('kpiFree').textContent = totalFree.toLocaleString();
+      document.getElementById('kpiTotal').textContent = totalCap.toLocaleString();
+      document.getElementById('kpiOccupancy').textContent = `${overallPct}%`;
+      document.getElementById('showCount').textContent = `${filtered.length} shows`;
+
+      renderChart(filtered);
+    }
+
+    function renderChart(filtered) {
+      const ctx = document.getElementById('occupancyChart').getContext('2d');
+      const labels = filtered.map(s => `${s.date.slice(5)} ${s.time}`);
+      const soldData = filtered.map(s => Math.max(0, Number(s.sold) || 0));
+      const freeData = filtered.map(s => Math.max(0, (Number(s.total) || 0) - (Number(s.sold) || 0)));
+
+      if (chart) chart.destroy();
+      chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Sold', data: soldData, backgroundColor: '#4f46e5', borderRadius: 4 },
+            { label: 'Free', data: freeData, backgroundColor: '#e2e8f0', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: { stacked: true, beginAtZero: true }
+          },
+          plugins: {
+            legend: { position: 'top' }
+          }
+        }
+      });
+    }
+
+    function downloadFile(filename, content, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Event Listeners
+    document.getElementById('refreshJsonBtn').addEventListener('click', () => fetchSeatsJson(true));
+    document.getElementById('monthFilter').addEventListener('change', render);
+    document.getElementById('sourceFilter').addEventListener('change', render);
+    document.getElementById('searchInput').addEventListener('input', render);
+
+    document.getElementById('importFile').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        mergeSnapshot(JSON.parse(text));
+      } catch (err) {
+        setStatus(`Import failed: ${err.message}`);
+      }
+      e.target.value = '';
+    });
+
+    document.getElementById('simulateBtn').addEventListener('click', () => {
+      prevTotalSold = shows.reduce((sum, s) => sum + (Number(s.sold) || 0), 0);
+      localStorage.setItem(PREV_SOLD_KEY, String(prevTotalSold));
+      shows = shows.map(s => {
+        const ratio = 0.35 + Math.random() * 0.55;
+        return { ...s, sold: Math.round(s.total * ratio) };
+      });
+      const ts = new Date().toLocaleString();
+      saveShows(ts);
+      render();
+      setStatus('Simulated sample seat snapshot.', ts);
+    });
+
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const payload = { updatedAt: new Date().toISOString(), shows };
+      downloadFile('seats.json', JSON.stringify(payload, null, 2), 'application/json');
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const header = ['id', 'date', 'time', 'venue', 'source', 'sold', 'free', 'total', 'url'];
+      const rows = shows.map(s => {
+        const free = Math.max(0, (Number(s.total) || 0) - (Number(s.sold) || 0));
+        return [s.id, s.date, s.time, `"${s.venue.replace(/"/g, '""')}"`, s.source, s.sold, free, s.total, s.url].join(',');
+      });
+      downloadFile('bdl-trck-seats.csv', [header.join(','), ...rows].join('\n'), 'text/csv');
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      shows = structuredClone(DEFAULT_SHOWS);
+      prevTotalSold = 0;
+      localStorage.removeItem(PREV_SOLD_KEY);
+      localStorage.removeItem(META_KEY);
+      saveShows('');
+      render();
+      setStatus('Reset to default empty schedule.');
+    });
+
+    // Initial render & auto-fetch seats.json
+    render();
+    fetchSeatsJson(false);
+  </script>
+</body>
+</html>
